@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Read-only PedalOne USB GPS diagnostics for customer support.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>PedalOne GPS Diagnostics</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #080c0e;
+      color: #f4f8f7;
+      --panel: #121a1c;
+      --panel-raised: #182326;
+      --line: #304044;
+      --muted: #acbdc0;
+      --green: #a4fa3e;
+      --cyan: #24c9dc;
+      --yellow: #ffd45b;
+      --red: #ff777d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    button, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 3px solid var(--cyan); outline-offset: 3px;
+    }
+    a { color: var(--cyan); }
+    .shell { max-width: 980px; margin: 0 auto; padding: 24px 20px 72px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0 34px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: .13em; white-space: nowrap; }
+    .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 50%; color: #07110e; background: linear-gradient(140deg, #dcfc34 12%, #7bec7c 50%, #00b8ef 95%); font-size: 22px; letter-spacing: 0; }
+    .eyebrow, .tag { color: var(--muted); font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 24px; align-items: center; margin-bottom: 27px; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2.15rem, 5vw, 4.1rem); line-height: 1.04; letter-spacing: -.045em; }
+    .hero p { max-width: 660px; margin: 0; color: var(--muted); font-size: 1.06rem; }
+    .hero-art { width: 174px; height: 174px; border: 13px solid #1e3538; border-top-color: var(--green); border-right-color: var(--cyan); border-radius: 50%; display: grid; place-items: center; justify-self: end; transform: rotate(-22deg); box-shadow: 0 0 36px #13b8b535; }
+    .hero-art span { transform: rotate(22deg); color: var(--green); font-size: 72px; line-height: 1; }
+    .notice { padding: 14px 18px; margin: 0 0 22px; border: 1px solid #5b5537; border-radius: 14px; background: #272519; color: #fff0bc; }
+    .notice.good { border-color: #3c6144; background: #17261d; color: #b9f5c7; }
+    .notice.bad { border-color: #744148; background: #301d23; color: #ffd2d5; }
+    .stack { display: grid; gap: 18px; }
+    .card { padding: clamp(20px, 3vw, 28px); border: 1px solid var(--line); border-radius: 20px; background: var(--panel); box-shadow: 0 14px 35px #0003; }
+    .card-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 15px; }
+    h2 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+    h3 { margin: 0 0 7px; font-size: 1.04rem; }
+    .muted, .hint { color: var(--muted); }
+    .hint { margin: 12px 0 0; font-size: .94rem; }
+    .pill { border-radius: 999px; padding: 5px 11px; background: #263337; color: #c4d6d7; font-size: .86rem; font-weight: 700; }
+    .pill.ok { background: #1b3827; color: #b6f9a6; }
+    .pill.warn { background: #45391c; color: #ffe193; }
+    .pill.bad { background: #4d252c; color: #ffc0c3; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .button { min-height: 46px; padding: 10px 17px; border: 1px solid #4b5d60; border-radius: 11px; background: var(--panel-raised); color: #f4f8f7; font-weight: 750; }
+    .button.primary { color: #07120c; border-color: #b2f875; background: linear-gradient(115deg, #d1fb40, #80eaa1 60%, #4cdbe0); }
+    .button:hover:not(:disabled) { filter: brightness(1.13); }
+    .result { border: 1px solid #47615a; border-left: 6px solid var(--cyan); border-radius: 14px; background: #19282a; padding: 18px 20px; }
+    .result.ok { border-color: #3a6748; border-left-color: var(--green); background: #18261d; }
+    .result.warn { border-color: #6c5934; border-left-color: var(--yellow); background: #29251a; }
+    .result.bad { border-color: #754148; border-left-color: var(--red); background: #302023; }
+    .result h2 { margin-bottom: 6px; }
+    .result p { margin: 0; color: #e0ebea; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 17px; }
+    .metric { padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: #0d1415; }
+    .metric .value { display: block; font-size: clamp(1.2rem, 2.8vw, 1.65rem); font-weight: 780; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .metric .label { color: var(--muted); font-size: .85rem; }
+    .timeline { margin: 17px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+    .timeline li { display: flex; gap: 12px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0e1517; }
+    .timeline time { min-width: 70px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .88rem; }
+    .timeline span { overflow-wrap: anywhere; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+    label { display: block; font-weight: 700; }
+    label > span { display: block; margin-bottom: 6px; }
+    select, textarea { width: 100%; border: 1px solid #53676a; border-radius: 10px; background: #0a1113; color: #f4f8f7; padding: 10px 12px; }
+    select { min-height: 45px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, #bed3d1 50%), linear-gradient(135deg, #bed3d1 50%, transparent 50%); background-position: calc(100% - 21px) 19px, calc(100% - 15px) 19px; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 38px; }
+    textarea { min-height: 92px; resize: vertical; }
+    .checkbox { display: flex; gap: 9px; align-items: flex-start; font-weight: 500; margin: 8px 0 17px; }
+    .checkbox input { width: 18px; height: 18px; accent-color: var(--green); flex: none; margin-top: 3px; }
+    .checkbox span { margin: 0; }
+    .report-status { margin: 10px 0 0; color: var(--muted); min-height: 25px; }
+    footer { padding-top: 25px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 670px) {
+      .shell { padding: 20px 14px 48px; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-art { display: none; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: 1fr; }
+      .button { width: 100%; }
+      .controls { align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">P</span><span>PEDAL ONE</span></div>
+      <span class="tag">Support diagnostics</span>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow">GPS check · read-only</div>
+        <h1 id="page-title">Why isn't GPS ready?</h1>
+        <p>Connect PedalOne with a USB-C data cable for a live GPS check, then save a report to share with support. This page does not change settings or send data anywhere.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span>⌖</span></div>
+    </section>
+
+    <div id="compatibility" class="notice" role="status"></div>
+
+    <div class="stack">
+      <section class="card" aria-labelledby="serial-title">
+        <div class="card-heading">
+          <h2 id="serial-title">Connect PedalOne by USB</h2>
+          <span id="serial-pill" class="pill">Not connected</span>
+        </div>
+        <p class="muted">Use a USB-C <strong>data</strong> cable, then choose PedalOne’s serial port. Leave it powered on, take it outdoors with a clear sky view, and watch for about one minute.</p>
+        <div class="controls">
+          <button id="serial-connect" class="button primary" type="button">Connect PedalOne</button>
+          <button id="serial-disconnect" class="button" type="button" disabled>Disconnect</button>
+        </div>
+        <p id="serial-note" class="hint" aria-live="polite">This reads the existing 115200-baud diagnostic log. It sends no commands to PedalOne.</p>
+      </section>
+
+      <section class="card" aria-labelledby="result-title">
+        <div class="card-heading">
+          <h2 id="result-title">GPS diagnosis</h2>
+          <span id="sample-count" class="pill">0 samples</span>
+        </div>
+        <div id="result" class="result warn" role="status" aria-live="polite">
+          <h2 id="result-heading">Waiting for GPS evidence</h2>
+          <p id="result-detail">Connect PedalOne by USB to measure its GPS receiver.</p>
+        </div>
+        <div class="metric-grid" aria-label="Latest GPS measurements">
+          <div class="metric"><span id="metric-fix" class="value">—</span><span class="label">Fix</span></div>
+          <div class="metric"><span id="metric-sats" class="value">—</span><span class="label">Satellites</span></div>
+          <div class="metric"><span id="metric-nmea" class="value">—</span><span class="label">Last NMEA sentence</span></div>
+          <div class="metric"><span id="metric-errors" class="value">—</span><span class="label">Consecutive read errors</span></div>
+        </div>
+        <h3 style="margin-top: 20px;">Recent observations</h3>
+        <ul id="timeline" class="timeline"><li><span class="muted">No observations yet.</span></li></ul>
+      </section>
+
+      <section class="card" aria-labelledby="report-title">
+        <div class="card-heading">
+          <h2 id="report-title">Share a support report</h2>
+          <span class="pill">You review it first</span>
+        </div>
+        <p class="muted">The report is created locally. Nothing is uploaded automatically.</p>
+        <div class="form-grid">
+          <label><span>What does PedalOne show?</span>
+            <select id="screen-state">
+              <option value="not_provided">Choose one</option>
+              <option value="acquiring">Acquiring GPS / yellow GPS icon</option>
+              <option value="gps_na">GPS N/A</option>
+              <option value="gps_local_zero">GPS Local (0)</option>
+              <option value="gps_local_satellites">GPS Local (satellites shown)</option>
+              <option value="clock_na">Clock N/A</option>
+              <option value="other">Something else</option>
+            </select>
+          </label>
+          <label><span>Where did you test?</span>
+            <select id="environment">
+              <option value="not_provided">Choose one</option>
+              <option value="outdoors_clear">Outdoors, clear sky</option>
+              <option value="outdoors_obstructed">Outdoors, near buildings or trees</option>
+              <option value="indoors">Indoors</option>
+              <option value="vehicle">Inside a vehicle</option>
+            </select>
+          </label>
+        </div>
+        <label><span>Anything else we should know? (optional)</span>
+          <textarea id="notes" maxlength="600" placeholder="For example: powered on outdoors for 10 minutes; GPS icon stayed yellow."></textarea>
+        </label>
+        <label class="checkbox"><input id="include-raw" type="checkbox"><span>Include recent raw serial lines in the report. These may contain device names or other private details.</span></label>
+        <div class="controls">
+          <button id="download" class="button primary" type="button">Download report</button>
+          <button id="copy" class="button" type="button">Copy report</button>
+        </div>
+        <p id="report-status" class="report-status" aria-live="polite"></p>
+      </section>
+    </div>
+    <footer>PedalOne GPS Diagnostics · No account, analytics, firmware update, or automatic data upload.</footer>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+    const BAUD_RATE = 115200;
+    const MAX_GPS_SAMPLES = 120;
+    const MAX_RAW_LINES = 300;
+    const $ = (id) => document.getElementById(id);
+    const state = {
+      serialPort: null, serialReader: null, serialLoop: null,
+      serialReading: false, serialBuffer: '', decoder: new TextDecoder(),
+      serialStartedAt: null, serialPortInfo: null, gpsSamples: [], gpsSampleCount: 0, rawLines: [], observations: []
+    };
+
+    function observation(message) {
+      state.observations.push({ at: new Date().toISOString(), message });
+      state.observations = state.observations.slice(-40);
+      renderTimeline();
+    }
+    function setPill(id, text, tone = '') {
+      const element = $(id);
+      element.textContent = text;
+      element.className = 'pill' + (tone ? ' ' + tone : '');
+    }
+    function renderTimeline() {
+      const list = $('timeline');
+      list.replaceChildren();
+      const recent = state.observations.slice(-5).reverse();
+      if (!recent.length) {
+        const li = document.createElement('li');
+        li.textContent = 'No observations yet.';
+        list.append(li);
+        return;
+      }
+      for (const item of recent) {
+        const li = document.createElement('li');
+        const time = document.createElement('time');
+        time.dateTime = item.at;
+        time.textContent = new Date(item.at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+        const label = document.createElement('span');
+        label.textContent = item.message;
+        li.append(time, label);
+        list.append(li);
+      }
+    }
+    function setResult(tone, heading, detail) {
+      $('result').className = 'result ' + tone;
+      $('result-heading').textContent = heading;
+      $('result-detail').textContent = detail;
+    }
+    function classifyGps() {
+      const sample = state.gpsSamples.at(-1);
+      if (!sample) {
+        if (state.serialReading && state.serialStartedAt && Date.now() - Date.parse(state.serialStartedAt) > 20000) {
+          return { code: 'no_gps_log', tone: 'warn', heading: 'No GPS log lines received',
+            detail: 'The USB connection is open, but no GPS status line has arrived in 20 seconds. Check that this is PedalOne’s serial port and leave the device awake. This is not yet proof of a GPS hardware fault.' };
+        }
+        return { code: 'not_measured', tone: 'warn', heading: 'GPS not measured yet',
+          detail: 'Connect PedalOne by USB and leave it awake to collect GPS status.' };
+      }
+      if (Date.now() - Date.parse(sample.at) > 15000) {
+        return { code: 'stale', tone: 'warn', heading: 'GPS log stopped updating',
+          detail: 'The last GPS line is over 15 seconds old. Check the USB cable, power, and whether PedalOne is still awake.' };
+      }
+      if (sample.readErrors >= 3 && sample.nmeaAgeMs > 10000) {
+        return { code: 'receiver_read_error', tone: 'bad', heading: 'GPS receiver communication problem',
+          detail: 'The receiver has repeated read errors and no recent NMEA sentences. This points to the GPS module or its connection, not weak satellite signal alone.' };
+      }
+      if (sample.stage < 6) {
+        return { code: 'initializing', tone: 'warn', heading: 'GPS is initializing',
+          detail: 'PedalOne is still configuring its GPS receiver. Keep it powered on and observe for another minute.' };
+      }
+      if (sample.nmeaAgeMs > 10000) {
+        return { code: 'no_nmea', tone: 'bad', heading: 'No recent data from GPS receiver',
+          detail: 'The receiver is detected but has not sent an NMEA sentence recently. Check the GPS module connection and keep the unit powered on.' };
+      }
+      if (sample.fix === 1 && sample.quality > 0) {
+        return { code: 'fix_acquired', tone: 'ok', heading: 'GPS fix acquired',
+          detail: 'PedalOne is receiving fresh GPS data with a valid fix. If its screen still says GPS N/A, include this report so support can check the display/status path.' };
+      }
+      if (sample.satellites === 0) {
+        return { code: 'no_satellites', tone: 'warn', heading: 'Receiver active, no satellites yet',
+          detail: 'NMEA data is arriving but no satellites are reported. Move outdoors to a clear sky view, away from buildings, and allow more acquisition time.' };
+      }
+      return { code: 'acquiring', tone: 'warn', heading: 'Satellites seen, fix not acquired',
+        detail: 'The receiver is seeing satellites but does not yet have a valid position fix. Keep it outdoors and watch whether satellite count and fix quality improve.' };
+    }
+    function renderGps() {
+      const sample = state.gpsSamples.at(-1);
+      const diagnosis = classifyGps();
+      setResult(diagnosis.tone, diagnosis.heading, diagnosis.detail);
+      setPill('sample-count', state.gpsSampleCount + (state.gpsSampleCount === 1 ? ' sample' : ' samples'), sample ? 'ok' : '');
+      $('metric-fix').textContent = sample ? (sample.fix && sample.quality ? 'Yes' : 'No') : '—';
+      $('metric-sats').textContent = sample ? String(sample.satellites) : '—';
+      $('metric-nmea').textContent = sample ? (sample.nmeaAgeMs === 999999 ? 'Never' :
+        sample.nmeaAgeMs < 1000 ? sample.nmeaAgeMs + ' ms' : (sample.nmeaAgeMs / 1000).toFixed(1) + ' s') : '—';
+      $('metric-errors').textContent = sample ? String(sample.readErrors) : '—';
+    }
+    function errorMessage(error) {
+      if (error && error.name === 'NotFoundError') return 'No device was selected.';
+      if (error && error.name === 'NotAllowedError') return 'Device access was declined or blocked by the browser.';
+      return error && error.message ? error.message : String(error);
+    }
+    function handleSerialLine(input) {
+      const line = input.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim();
+      if (!line) return;
+      state.rawLines.push({ at: new Date().toISOString(), line: line.slice(0, 500) });
+      if (state.rawLines.length > MAX_RAW_LINES) state.rawLines.shift();
+      const match = /GPS stage=(\d+) NMEA=(\d+) ms fix=(\d+) quality=(\d+) sats=(\d+) speed=(-?[\d.]+)kn hdop=(-?[\d.]+) readErrors=(\d+)/.exec(line);
+      if (match) {
+        const sample = {
+          at: new Date().toISOString(), stage: Number(match[1]), nmeaAgeMs: Number(match[2]),
+          fix: Number(match[3]), quality: Number(match[4]), satellites: Number(match[5]),
+          speedKnots: Number(match[6]), hdop: Number(match[7]), readErrors: Number(match[8])
+        };
+        const previous = state.gpsSamples.at(-1);
+        state.gpsSamples.push(sample);
+        state.gpsSampleCount++;
+        if (state.gpsSamples.length > MAX_GPS_SAMPLES) state.gpsSamples.shift();
+        if (!previous || previous.fix !== sample.fix || previous.satellites !== sample.satellites || previous.stage !== sample.stage)
+          observation('GPS: stage ' + sample.stage + ', fix ' + sample.fix + ', ' + sample.satellites + ' satellites');
+        renderGps();
+      } else if (/Boot wake=|Location source:|GPS fix rate|GPS backup|GPS.*error|reset=/.test(line)) {
+        observation(line.slice(0, 160));
+      }
+    }
+    function processSerialBytes(bytes) {
+      state.serialBuffer += state.decoder.decode(bytes, { stream: true });
+      if (state.serialBuffer.length > 10000) state.serialBuffer = state.serialBuffer.slice(-5000);
+      const parts = state.serialBuffer.split(/\r\n|\r|\n/);
+      state.serialBuffer = parts.pop() || '';
+      for (const line of parts) handleSerialLine(line);
+    }
+    async function serialReadLoop(port) {
+      try {
+        while (state.serialReading && port.readable) {
+          const reader = port.readable.getReader();
+          state.serialReader = reader;
+          try {
+            while (state.serialReading) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value) processSerialBytes(value);
+            }
+          } finally {
+            reader.releaseLock();
+            state.serialReader = null;
+          }
+          break;
+        }
+      } catch (error) {
+        if (state.serialReading) {
+          $('serial-note').textContent = 'USB log stopped: ' + errorMessage(error);
+          observation('USB log error: ' + errorMessage(error));
+        }
+      } finally {
+        state.serialReading = false;
+        if (state.serialPort === port) {
+          try { await port.close(); } catch (_) { /* Device may already be unplugged. */ }
+          state.serialPort = null;
+        }
+        setPill('serial-pill', 'USB log stopped', 'warn');
+        $('serial-connect').disabled = false;
+        $('serial-disconnect').disabled = true;
+      }
+    }
+    async function connectSerial() {
+      if (!navigator.serial) return;
+      $('serial-connect').disabled = true;
+      $('serial-note').textContent = 'Choose PedalOne’s USB serial port…';
+      try {
+        // requestPort must be called directly from the click gesture.
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: BAUD_RATE });
+        state.serialPort = port;
+        state.serialPortInfo = port.getInfo();
+        state.serialReading = true;
+        state.serialStartedAt = new Date().toISOString();
+        state.serialBuffer = '';
+        state.decoder = new TextDecoder();
+        setPill('serial-pill', 'Reading GPS log', 'ok');
+        $('serial-disconnect').disabled = false;
+        $('serial-note').textContent = 'Reading only. Watch for about one minute outdoors, then download the report.';
+        observation('USB log connected at 115200 baud');
+        state.serialLoop = serialReadLoop(port);
+      } catch (error) {
+        $('serial-note').textContent = 'Could not open USB log: ' + errorMessage(error) + ' Close Arduino Serial Monitor or other apps using the port, then try again.';
+        observation('USB log connection failed: ' + errorMessage(error));
+        $('serial-connect').disabled = false;
+      }
+    }
+    async function disconnectSerial() {
+      state.serialReading = false;
+      try {
+        if (state.serialReader) await state.serialReader.cancel();
+        if (state.serialLoop) await state.serialLoop;
+      } catch (error) {
+        $('serial-note').textContent = 'USB log stopped with a close error: ' + errorMessage(error);
+      } finally {
+        state.serialPort = null;
+        state.serialLoop = null;
+        setPill('serial-pill', 'USB log stopped', 'warn');
+        $('serial-connect').disabled = false;
+        $('serial-disconnect').disabled = true;
+        $('serial-note').textContent = 'Disconnected. The measurements already collected remain in the report.';
+        observation('USB log stopped');
+      }
+    }
+    function buildReport() {
+      const diagnosis = classifyGps();
+      return {
+        schema: 'pedalone-gps-diagnostics/v1', createdAt: new Date().toISOString(),
+        page: 'GPS not acquired', browser: navigator.userAgent,
+        connection: { type: 'USB serial', baudRate: BAUD_RATE, portInfo: state.serialPortInfo },
+        customer: {
+          screenStatus: $('screen-state').value,
+          testEnvironment: $('environment').value,
+          notes: $('notes').value.trim()
+        },
+        diagnosis: { code: diagnosis.code, heading: diagnosis.heading, detail: diagnosis.detail },
+        gps: {
+          usbLogStartedAt: state.serialStartedAt,
+          sampleCount: state.gpsSampleCount,
+          latest: state.gpsSamples.at(-1) || null,
+          samples: state.gpsSamples
+        },
+        observations: state.observations,
+        ...( $('include-raw').checked ? { rawSerialLines: state.rawLines } : {} )
+      };
+    }
+    function reportJson() { return JSON.stringify(buildReport(), null, 2) + '\n'; }
+    function downloadReport() {
+      const blob = new Blob([reportJson()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'PedalOne-GPS-report-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      $('report-status').textContent = 'Report downloaded. Review the file before sending it to support.';
+    }
+    async function copyReport() {
+      try {
+        await navigator.clipboard.writeText(reportJson());
+        $('report-status').textContent = 'Report copied. Review it before sharing with support.';
+      } catch (error) {
+        $('report-status').textContent = 'Copy unavailable in this browser. Use Download report instead.';
+      }
+    }
+    function checkCompatibility() {
+      const secure = window.isSecureContext;
+      const serial = secure && !!navigator.serial;
+      const notice = $('compatibility');
+      if (!secure) {
+        notice.className = 'notice bad';
+        notice.textContent = 'This page needs HTTPS (or localhost) to connect to PedalOne. Ask support for the secure link.';
+      } else if (!serial) {
+        notice.className = 'notice bad';
+        notice.textContent = 'USB serial is not available in this browser. Open this page in current Chrome or Edge on a desktop computer.';
+      } else {
+        notice.className = 'notice good';
+        notice.textContent = 'Ready. Connect PedalOne with a USB-C data cable, then choose its serial port.';
+      }
+      $('serial-connect').disabled = !serial;
+    }
+
+    $('serial-connect').addEventListener('click', connectSerial);
+    $('serial-disconnect').addEventListener('click', disconnectSerial);
+    $('download').addEventListener('click', downloadReport);
+    $('copy').addEventListener('click', copyReport);
+    checkCompatibility();
+    renderGps();
+    setInterval(renderGps, 1000);
+  })();
+  </script>
+</body>
+</html>
