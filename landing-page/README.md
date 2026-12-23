@@ -36,3 +36,12 @@ Google Fonts is the only external styling dependency. The page links to Instagra
 The email signup form is a design preview only. It validates email format but does not store or transmit email addresses or subscribe visitors. Its visible warning and submission message intentionally make this clear.
 
 Before enabling signup, connect a mailing-list provider such as MailerLite or Brevo, configure consent and confirmation/unsubscribe handling, and test the complete flow. Replace the preview submit handler in `dist/app.js` with the provider integration. Remove the preview warning only after the connection works; never embed private API keys in browser code.
+
+## Hidden support diagnostics
+
+`dist/debug/index.html` is available at `/debug/` but is not linked from the
+landing page. It reads PedalOne's USB serial GPS log and submits a support report
+through FormSubmit to `paul@sensorwise.io`. The recipient must activate the form
+from FormSubmit's confirmation email before reports can be delivered. FormSubmit
+retains submissions for up to 30 days; raw serial lines are excluded by default.
+This URL is unlisted and marked `noindex`, but is not access-controlled.

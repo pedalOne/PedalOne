@@ -104,9 +104,9 @@
 
     <section class="hero" aria-labelledby="page-title">
       <div>
-        <div class="eyebrow">GPS check · read-only</div>
+        <div class="eyebrow">GPS check · read-only device access</div>
         <h1 id="page-title">Why isn't GPS ready?</h1>
-        <p>Connect PedalOne with a USB-C data cable for a live GPS check, then prepare a report for support. This page does not change settings or send data anywhere.</p>
+        <p>Connect PedalOne with a USB-C data cable for a live GPS check, then prepare a report for support. Connecting does not change device settings; report data is sent only when you submit it.</p>
       </div>
       <div class="hero-art" aria-hidden="true"><span>⌖</span></div>
     </section>
@@ -149,9 +149,9 @@
       <section class="card" aria-labelledby="report-title">
         <div class="card-heading">
           <h2 id="report-title">Share a support report</h2>
-          <span class="pill">You review it first</span>
+          <span class="pill">Sent only when you submit</span>
         </div>
-        <p class="muted">Submit opens an email draft to paul@sensorwise.io with a concise GPS report. Review it and press Send in your email app; nothing is sent automatically. Copy report provides detailed JSON if support asks for it.</p>
+        <p class="muted">Submit sends the GPS report directly to paul@sensorwise.io through <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener noreferrer">FormSubmit</a>, a third-party service that retains submissions for up to 30 days. Nothing is sent until you press Submit. Copy report lets you inspect the detailed JSON first.</p>
         <div class="form-grid">
           <label><span>What does PedalOne show?</span>
             <select id="screen-state">
@@ -177,7 +177,8 @@
         <label><span>Anything else we should know? (optional)</span>
           <textarea id="notes" maxlength="600" placeholder="For example: powered on outdoors for 10 minutes; GPS icon stayed yellow."></textarea>
         </label>
-        <label class="checkbox"><input id="include-raw" type="checkbox"><span>Include recent raw serial lines in the email. These may contain device names or other private details.</span></label>
+        <label class="checkbox"><input id="include-raw" type="checkbox"><span>Include recent raw serial lines in the report. These may contain device names or other private details.</span></label>
+        <input id="website-field" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;" aria-label="Leave this field blank">
         <div class="controls">
           <button id="submit" class="button primary" type="button">Submit report</button>
           <button id="copy" class="button" type="button">Copy report</button>
@@ -185,13 +186,14 @@
         <p id="report-status" class="report-status" aria-live="polite"></p>
       </section>
     </div>
-    <footer>PedalOne GPS Diagnostics · No account, analytics, firmware update, or automatic data upload.</footer>
+    <footer>PedalOne GPS Diagnostics · No account, analytics, or firmware update. Reports are sent only when you submit.</footer>
   </main>
 
   <script>
   (() => {
     'use strict';
     const BAUD_RATE = 115200;
+    const REPORT_ENDPOINT = 'https://formsubmit.co/ajax/paul@sensorwise.io';
     const MAX_GPS_SAMPLES = 120;
     const MAX_RAW_LINES = 300;
     const $ = (id) => document.getElementById(id);
@@ -445,15 +447,59 @@
       }
       return lines.join('\n');
     }
-    function submitReport() {
-      const subject = 'PedalOne GPS support report';
-      const url = 'mailto:paul@sensorwise.io?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(emailReport());
-      if (url.length > 7500) {
-        $('report-status').textContent = 'The email is too long for a reliable draft. Uncheck raw serial lines or shorten your notes, then try again.';
-        return;
+    async function submitReport() {
+      const button = $('submit');
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = 'Submitting…';
+      $('report-status').textContent = 'Sending report to PedalOne support…';
+      const report = buildReport();
+      const payload = {
+        _subject: 'PedalOne GPS support report',
+        _captcha: 'false',
+        _honey: $('website-field').value,
+        _url: 'https://www.pedal-one.com/debug/',
+        source: 'PedalOne GPS Diagnostics',
+        diagnosis: report.diagnosis.heading,
+        message: emailReport(),
+        report_json: JSON.stringify({
+          ...report,
+          gps: { ...report.gps, samples: report.gps.samples.slice(-60) },
+          ...(report.rawSerialLines ? { rawSerialLines: report.rawSerialLines.slice(-30) } : {})
+        })
+      };
+      const body = JSON.stringify(payload);
+      try {
+        if (new TextEncoder().encode(body).length > 60000)
+          throw new Error('The report is too large. Uncheck raw serial lines and try again.');
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+        let response;
+        try {
+          response = await fetch(REPORT_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body,
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
+        const data = await response.json().catch(() => null);
+        const message = typeof data?.message === 'string' ? data.message : '';
+        if (/activat/i.test(message)) {
+          $('report-status').textContent = 'Support must activate this form from the email sent to paul@sensorwise.io before delivery is confirmed. Please try again after activation.';
+        } else if (response.ok && (data?.success === true || data?.success === 'true')) {
+          $('report-status').textContent = 'Report accepted for delivery to paul@sensorwise.io. Thank you.';
+        } else {
+          throw new Error(message || 'The report was not accepted. Please try again or use Copy report.');
+        }
+      } catch (error) {
+        $('report-status').textContent = 'Could not submit: ' + (error.name === 'AbortError' ? 'request timed out' : errorMessage(error)) + '. Your report remains on this page; try again or use Copy report.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Submit report';
       }
-      window.location.href = url;
-      $('report-status').textContent = 'An email draft should open. Review it and press Send. If nothing opens, use Copy report and email paul@sensorwise.io manually.';
     }
     async function copyReport() {
       try {
