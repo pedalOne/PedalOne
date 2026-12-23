@@ -106,7 +106,7 @@
       <div>
         <div class="eyebrow">GPS check · read-only</div>
         <h1 id="page-title">Why isn't GPS ready?</h1>
-        <p>Connect PedalOne with a USB-C data cable for a live GPS check, then save a report to share with support. This page does not change settings or send data anywhere.</p>
+        <p>Connect PedalOne with a USB-C data cable for a live GPS check, then prepare a report for support. This page does not change settings or send data anywhere.</p>
       </div>
       <div class="hero-art" aria-hidden="true"><span>⌖</span></div>
     </section>
@@ -151,7 +151,7 @@
           <h2 id="report-title">Share a support report</h2>
           <span class="pill">You review it first</span>
         </div>
-        <p class="muted">The report is created locally. Nothing is uploaded automatically.</p>
+        <p class="muted">Submit opens an email draft to paul@sensorwise.io with a concise GPS report. Review it and press Send in your email app; nothing is sent automatically. Copy report provides detailed JSON if support asks for it.</p>
         <div class="form-grid">
           <label><span>What does PedalOne show?</span>
             <select id="screen-state">
@@ -177,9 +177,9 @@
         <label><span>Anything else we should know? (optional)</span>
           <textarea id="notes" maxlength="600" placeholder="For example: powered on outdoors for 10 minutes; GPS icon stayed yellow."></textarea>
         </label>
-        <label class="checkbox"><input id="include-raw" type="checkbox"><span>Include recent raw serial lines in the report. These may contain device names or other private details.</span></label>
+        <label class="checkbox"><input id="include-raw" type="checkbox"><span>Include recent raw serial lines in the email. These may contain device names or other private details.</span></label>
         <div class="controls">
-          <button id="download" class="button primary" type="button">Download report</button>
+          <button id="submit" class="button primary" type="button">Submit report</button>
           <button id="copy" class="button" type="button">Copy report</button>
         </div>
         <p id="report-status" class="report-status" aria-live="polite"></p>
@@ -369,7 +369,7 @@
         state.decoder = new TextDecoder();
         setPill('serial-pill', 'Reading GPS log', 'ok');
         $('serial-disconnect').disabled = false;
-        $('serial-note').textContent = 'Reading only. Watch for about one minute outdoors, then download the report.';
+        $('serial-note').textContent = 'Reading only. Watch for about one minute outdoors, then submit the report.';
         observation('USB log connected at 115200 baud');
         state.serialLoop = serialReadLoop(port);
       } catch (error) {
@@ -418,24 +418,49 @@
       };
     }
     function reportJson() { return JSON.stringify(buildReport(), null, 2) + '\n'; }
-    function downloadReport() {
-      const blob = new Blob([reportJson()], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'PedalOne-GPS-report-' + new Date().toISOString().slice(0, 10) + '.json';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      $('report-status').textContent = 'Report downloaded. Review the file before sending it to support.';
+    function emailReport() {
+      const report = buildReport();
+      const latest = report.gps.latest;
+      const lines = [
+        'PedalOne GPS support report',
+        'Generated: ' + report.createdAt,
+        'Test environment: ' + report.customer.testEnvironment,
+        'Screen status: ' + report.customer.screenStatus,
+        'Customer notes: ' + (report.customer.notes || '(none)'),
+        'Diagnosis: ' + report.diagnosis.heading,
+        'Detail: ' + report.diagnosis.detail,
+        'USB log started: ' + (report.gps.usbLogStartedAt || '(not connected)'),
+        'USB port: ' + JSON.stringify(report.connection.portInfo || {}),
+        'GPS samples collected: ' + report.gps.sampleCount,
+        'Latest GPS: ' + (latest ? JSON.stringify(latest) : '(none)'),
+        '', 'Recent GPS samples (time, stage, fix, quality, satellites, NMEA age ms, read errors):'
+      ];
+      for (const sample of report.gps.samples.slice(-6))
+        lines.push([sample.at, sample.stage, sample.fix, sample.quality, sample.satellites, sample.nmeaAgeMs, sample.readErrors].join(' | '));
+      lines.push('', 'Recent observations:');
+      for (const item of report.observations.slice(-8)) lines.push(item.at + ' | ' + item.message.slice(0, 140));
+      if (report.rawSerialLines) {
+        lines.push('', 'Recent raw serial lines (last 6, shortened):');
+        for (const item of report.rawSerialLines.slice(-6)) lines.push(item.at + ' | ' + item.line.slice(0, 120));
+      }
+      return lines.join('\n');
+    }
+    function submitReport() {
+      const subject = 'PedalOne GPS support report';
+      const url = 'mailto:paul@sensorwise.io?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(emailReport());
+      if (url.length > 7500) {
+        $('report-status').textContent = 'The email is too long for a reliable draft. Uncheck raw serial lines or shorten your notes, then try again.';
+        return;
+      }
+      window.location.href = url;
+      $('report-status').textContent = 'An email draft should open. Review it and press Send. If nothing opens, use Copy report and email paul@sensorwise.io manually.';
     }
     async function copyReport() {
       try {
         await navigator.clipboard.writeText(reportJson());
         $('report-status').textContent = 'Report copied. Review it before sharing with support.';
       } catch (error) {
-        $('report-status').textContent = 'Copy unavailable in this browser. Use Download report instead.';
+        $('report-status').textContent = 'Copy unavailable in this browser. Use Submit report to open an email draft instead.';
       }
     }
     function checkCompatibility() {
@@ -457,7 +482,7 @@
 
     $('serial-connect').addEventListener('click', connectSerial);
     $('serial-disconnect').addEventListener('click', disconnectSerial);
-    $('download').addEventListener('click', downloadReport);
+    $('submit').addEventListener('click', submitReport);
     $('copy').addEventListener('click', copyReport);
     checkCompatibility();
     renderGps();
