@@ -45,3 +45,5 @@ through FormSubmit to `paul@sensorwise.io`. The recipient must activate the form
 from FormSubmit's confirmation email before reports can be delivered. FormSubmit
 retains submissions for up to 30 days; raw serial lines are excluded by default.
 This URL is unlisted and marked `noindex`, but is not access-controlled.
+Do not direct customers to rely on email delivery until a live synthetic
+submission has been accepted and received in the support inbox.
