@@ -1,6 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const show = message => { $('status').textContent = message; };
+const show = message => {
+  $('status').textContent = $('login').hidden ? message : '';
+  $('feedback').textContent = $('login').hidden ? '' : message;
+};
 const node = (tag, text) => {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -37,7 +40,10 @@ function clearRider() {
   rides = [];
   archived = false;
   for (const id of ['list','stats','identity','rider']) $(id).replaceChildren();
-  $('search').value = $('email').value = '';
+  $('search').value = $('email').value = $('password').value = '';
+  $('change').reset();
+  $('account').value = $('pwstatus').textContent = '';
+  $('credentials').open = false;
   $('portal').hidden = $('out').hidden = true;
   $('login').hidden = false;
   $('refresh').disabled = false;
@@ -45,27 +51,62 @@ function clearRider() {
 }
 async function leave() {
   clearRider();
-  $('signin').querySelector('button').disabled = true;
+  $('enter').disabled = $('link').disabled = true;
   try { await client.auth.signOut({scope:'local'}); }
   finally { sessionStorage.removeItem('pedalone.web'); location.replace(location.pathname); }
 }
 $('out').onclick = $('switch').onclick = leave;
 client.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') clearRider(); });
-$('signin').onsubmit = async event => {
-  event.preventDefault();
-  const button = event.target.querySelector('button');
-  button.disabled = true;
-  show('Requesting link…');
+$('link').onclick = () => login(true);
+$('signin').onsubmit = event => { event.preventDefault(); login(false); };
+async function login(byLink) {
+  if ($('enter').disabled || !$('email').reportValidity()) return;
+  const email = $('email').value.trim().toLowerCase();
+  $('enter').disabled = $('link').disabled = true;
+  show(byLink ? 'Requesting link…' : 'Signing in…');
   try {
-    const {error} = await client.auth.signInWithOtp({email:$('email').value.trim().toLowerCase(),
+    if (!byLink) {
+      const {error} = await client.auth.signInWithPassword({email,password:$('password').value});
+      if (error) throw error;
+      await openRider();
+      return;
+    }
+    const {error} = await client.auth.signInWithOtp({email,
       options:{shouldCreateUser:false, emailRedirectTo:redirect}});
     if (error) throw error;
     show('Check your inbox. Open the newest link in this browser within 10 minutes.');
   } catch (error) {
-    show(error.status === 429 ? 'Too many emails requested. Please try later.' :
-      error.status === 422 ? 'Accept the original invitation first and check your email address.' :
-      'Could not send a link. Check your connection and try again.');
-  } finally { button.disabled = false; }
+    if (error.status === 429) show(byLink ? 'Email limit reached. Use your password or try the link again later.' : 'Too many attempts. Try again later.');
+    else if (!byLink) show('Could not log in. Check your email and password or use an email link.');
+    else show(error.status === 422 ? 'Accept your invitation first and check your email address.' : 'Could not send a link. Check your connection and try again.');
+  } finally {
+    $('password').value = '';
+    $('enter').disabled = $('link').disabled = false;
+  }
+};
+$('change').onsubmit = async event => {
+  event.preventDefault();
+  if (!user) return;
+  const current = user.id;
+  const notice = $('pwstatus');
+  const password = $('newpw').value;
+  if (password.length < 12 || password !== $('confirm').value) {
+    notice.textContent = 'Enter the same password in both fields, at least 12 characters.';
+    return;
+  }
+  const save = event.target.querySelector('button');
+  save.disabled = true;
+  notice.textContent = 'Saving…';
+  try {
+    const {error} = await client.auth.updateUser({password});
+    if (error) throw error;
+    if (user?.id === current) notice.textContent = 'Password saved. Use it here and in the PedalOne app.';
+  } catch {
+    if (user?.id === current) notice.textContent = 'Could not save. Try a different strong password or sign in again with a fresh email link.';
+  } finally {
+    $('newpw').value = $('confirm').value = '';
+    save.disabled = false;
+  }
 };
 function identity() {
   $('rider').textContent = user.user_metadata?.rider_name || user.email.split('@')[0];
@@ -171,9 +212,15 @@ async function start() {
   const {data,error} = code ? await client.auth.exchangeCodeForSession(code) : await client.auth.getSession();
   if (error) throw error;
   if (!data.session) return;
+  await openRider();
+  if (code) $('credentials').open = true;
+}
+async function openRider() {
   const verified = await client.auth.getUser();
   if (verified.error || !verified.data.user) throw Error();
   user = verified.data.user;
+  $('account').value = user.email;
+  $('email').value = '';
   identity();
   $('login').hidden = true;
   $('portal').hidden = $('out').hidden = false;
