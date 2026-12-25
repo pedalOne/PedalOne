@@ -5,16 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://xqovqucvbyucwsysmybo.supabase.co">
 <title>My rides · PedalOne</title>
-<link rel="stylesheet" href="../style.css">
+<link rel="icon" href="../assets/logo.png">
+<link rel="stylesheet" href="portal.css">
+<script defer src="supabase.js"></script>
+<script defer src="portal.js"></script>
 </head>
 <body>
-<header class="nav wrap"><a class="brand" href="../" aria-label="PedalOne home">PEDAL<span>ONE</span></a></header>
-<main class="section wrap">
-<p class="eyebrow">PEDALONE CLOUD · INVITE ONLY</p>
-<h1>My rides</h1>
-<p class="section-intro">Ride history is private. If you’ve been invited, open PedalOne on your phone and select <strong>Log in</strong> under PedalOne Cloud.</p>
-<a class="brand" href="../">Back to PedalOne →</a>
+<header><a href="../"><img src="../assets/logo.png" width="40" height="40" alt="">PEDAL<span>ONE</span></a>
+<button id="out" hidden>Sign out</button></header>
+<main>
+<section id="login" hidden>
+<div><small>PEDALONE CLOUD &nbsp; / &nbsp; INVITE ONLY</small>
+<h1>My <em>rides</em></h1>
+<p>Use the same email you linked to your rider in the PedalOne iPhone app.</p>
+<form id="signin"><label for="email">Rider email</label><input type="email" id="email" autocomplete="email" required placeholder="you@example.com">
+<button class="primary">Email me a sign-in link →</button></form>
+<p>First visit? Accept your invitation, then tap the P in the app to link your rider and sync your history.</p></div>
+<div class="art" aria-hidden="true"><svg viewBox="0 0 500 500" fill="none"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#c9ff00"/><stop offset="1" stop-color="#00c9f5"/></linearGradient></defs><g stroke="url(#g)"><ellipse cx="250" cy="250" rx="72" ry="72" transform="rotate(0 250 250)" stroke-dasharray="12 9" opacity="1.00"/><ellipse cx="250" cy="250" rx="79" ry="78" transform="rotate(4 250 250)" stroke-dasharray="24 9" opacity="0.98"/><ellipse cx="250" cy="250" rx="86" ry="84" transform="rotate(8 250 250)" stroke-dasharray="36 9" opacity="0.95"/><ellipse cx="250" cy="250" rx="93" ry="90" transform="rotate(12 250 250)" stroke-dasharray="48 9" opacity="0.93"/><ellipse cx="250" cy="250" rx="100" ry="96" transform="rotate(16 250 250)" stroke-dasharray="60 9" opacity="0.90"/><ellipse cx="250" cy="250" rx="107" ry="102" transform="rotate(20 250 250)" stroke-dasharray="72 9" opacity="0.88"/><ellipse cx="250" cy="250" rx="114" ry="108" transform="rotate(24 250 250)" stroke-dasharray="84 9" opacity="0.86"/><ellipse cx="250" cy="250" rx="121" ry="114" transform="rotate(28 250 250)" stroke-dasharray="96 9" opacity="0.83"/><ellipse cx="250" cy="250" rx="128" ry="120" transform="rotate(32 250 250)" stroke-dasharray="108 9" opacity="0.81"/><ellipse cx="250" cy="250" rx="135" ry="126" transform="rotate(36 250 250)" stroke-dasharray="120 9" opacity="0.79"/><ellipse cx="250" cy="250" rx="142" ry="132" transform="rotate(40 250 250)" stroke-dasharray="132 9" opacity="0.76"/><ellipse cx="250" cy="250" rx="149" ry="138" transform="rotate(44 250 250)" stroke-dasharray="144 9" opacity="0.74"/><ellipse cx="250" cy="250" rx="156" ry="144" transform="rotate(48 250 250)" stroke-dasharray="156 9" opacity="0.71"/><ellipse cx="250" cy="250" rx="163" ry="150" transform="rotate(52 250 250)" stroke-dasharray="168 9" opacity="0.69"/><ellipse cx="250" cy="250" rx="170" ry="156" transform="rotate(56 250 250)" stroke-dasharray="180 9" opacity="0.67"/><ellipse cx="250" cy="250" rx="177" ry="162" transform="rotate(60 250 250)" stroke-dasharray="192 9" opacity="0.64"/><ellipse cx="250" cy="250" rx="184" ry="168" transform="rotate(64 250 250)" stroke-dasharray="204 9" opacity="0.62"/><ellipse cx="250" cy="250" rx="191" ry="174" transform="rotate(68 250 250)" stroke-dasharray="216 9" opacity="0.60"/><ellipse cx="250" cy="250" rx="198" ry="180" transform="rotate(72 250 250)" stroke-dasharray="228 9" opacity="0.57"/><ellipse cx="250" cy="250" rx="205" ry="186" transform="rotate(76 250 250)" stroke-dasharray="240 9" opacity="0.55"/><ellipse cx="250" cy="250" rx="212" ry="192" transform="rotate(80 250 250)" stroke-dasharray="252 9" opacity="0.52"/><ellipse cx="250" cy="250" rx="219" ry="198" transform="rotate(84 250 250)" stroke-dasharray="264 9" opacity="0.50"/><ellipse cx="250" cy="250" rx="226" ry="204" transform="rotate(88 250 250)" stroke-dasharray="276 9" opacity="0.48"/><ellipse cx="250" cy="250" rx="233" ry="210" transform="rotate(92 250 250)" stroke-dasharray="288 9" opacity="0.45"/><ellipse cx="250" cy="250" rx="240" ry="216" transform="rotate(96 250 250)" stroke-dasharray="300 9" opacity="0.43"/><ellipse cx="250" cy="250" rx="247" ry="222" transform="rotate(100 250 250)" stroke-dasharray="312 9" opacity="0.40"/><ellipse cx="250" cy="250" rx="254" ry="228" transform="rotate(104 250 250)" stroke-dasharray="324 9" opacity="0.38"/></g><image href="../assets/logo.png" x="198" y="198" width="104" height="104"/></svg></div>
+</section>
+<p role="status" id="status">Opening PedalOne…</p>
+<noscript>Enable JavaScript to open your ride history.</noscript>
+<section id="portal" hidden>
+<div class="bar"><div><small>ACTIVE RIDER</small><h2 id="rider"></h2><div id="identity"></div></div><div><button id="name">Edit name</button> <button id="switch">Switch rider</button></div></div>
+<h1>My <em>rides</em></h1>
+<div class="bar"><div><button id="active" aria-pressed="true">History</button> <button id="archive" aria-pressed="false">Archived</button></div>
+<div><button id="units">Use km</button> <button id="refresh">Refresh</button></div></div>
+<div id="stats"></div>
+<label for="search">Find a ride</label><input type="search" id="search" placeholder="Search by title, route or date">
+<div id="list"></div>
+<p>Only synced rides for this account appear here. To view another rider on the same iPhone, switch riders and verify their email. Archiving hides a ride here and keeps its original on the phone.</p>
+</section>
 </main>
-</body>
-</html>
+</body></html>
