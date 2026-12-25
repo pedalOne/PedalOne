@@ -38,3 +38,13 @@ details div{margin-top:12px}
 details input{width:min(100%,360px)}
 #status:empty{margin:0}
 @media(max-width:740px){#login{display:block}.art{display:none}#stats{grid-template-columns:repeat(2,1fr)}summary{grid-template-columns:repeat(3,1fr) auto;gap:6px;font-size:14px}summary div{grid-column:1/-1}header{height:72px}.bar{gap:10px}button{padding:10px 12px}}
+#members{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin-bottom:24px}
+#members button{padding:17px;text-align:left;overflow-wrap:anywhere;line-height:1.55}
+#members strong{font-size:19px}
+#members button div{font-size:14px;color:var(--muted);font-weight:500}
+#members button[aria-pressed=true]{background:linear-gradient(125deg,#202d10,#0a211e)}
+#list summary div div{color:#9ae6cb;font-size:14px;margin:4px 0 0}
+.tools{justify-content:flex-start;align-items:flex-end}
+.tools>div:last-child{margin-left:auto}
+#bike{display:block;max-width:80vw;margin-top:6px;background:#111916;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:16px;min-height:44px}
+#guide:empty{display:none}

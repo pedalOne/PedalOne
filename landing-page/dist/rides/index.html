@@ -8,9 +8,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://xqovqucvbyucwsysmybo.supabase.co">
 <title>My rides · PedalOne</title>
 <link rel="icon" href="../assets/logo.png">
-<link rel="stylesheet" href="portal.css">
+<link rel="stylesheet" href="portal.css?v=62">
 <script defer src="supabase.js"></script>
-<script defer src="portal.js?v=60"></script>
+<script defer src="portal.js?v=62"></script>
 </head>
 <body>
 <header><a href="../"><img src="../assets/logo.png" width="40" height="40" alt="">PEDAL<span>ONE</span></a>
@@ -19,7 +19,7 @@
 <section id="login" hidden>
 <div><small>PEDALONE CLOUD &nbsp; / &nbsp; RIDER LOGIN</small>
 <h1>My <em>rides</em></h1>
-<p>Log in with your invited rider account.</p>
+<p>One parent login for all your family’s riders and PedalOnes.</p>
 <form id="signin" method="post">
 <label for="email">Rider email</label><input type="email" id="email" autocomplete="username" required placeholder="you@example.com">
 <label for="password">Password</label><input type="password" id="password" autocomplete="current-password" required>
@@ -33,7 +33,7 @@
 <p role="status" id="status">Opening PedalOne…</p>
 <noscript>Enable JavaScript to open your ride history.</noscript>
 <section id="portal" hidden>
-<div class="bar"><div><small>ACTIVE RIDER</small><h2 id="rider"></h2><div id="identity"></div></div><div><button id="name">Edit name</button> <button id="switch">Switch rider</button></div></div>
+<div class="bar"><div><small>FAMILY ACCOUNT</small><h2 id="rider"></h2><div id="identity"></div></div><div><button id="name">Edit account name</button> <button id="switch">Switch account</button></div></div>
 <details id="credentials"><summary>Set or change password</summary>
 <form method="post" id="change">
 <input id="account" type="email" autocomplete="username" hidden readonly>
@@ -41,13 +41,16 @@
 <label>Confirm password<input id="confirm" type="password" autocomplete="new-password" required minlength="12"></label>
 <button class="primary">Save password</button>
 </form><p id="pwstatus" role="status"></p></details>
-<h1>My <em>rides</em></h1>
-<div class="bar"><div><button id="active" aria-pressed="true">History</button> <button id="archive" aria-pressed="false">Archived</button></div>
+<h1>Family <em>rides</em></h1>
+<div id="members" role="group" aria-label="Filter by rider"></div>
+<p id="guide"></p>
+<div class="bar tools"><label>PedalOne<select id="bike"></select></label>
+<div><button id="active" aria-pressed="true">History</button> <button id="archive" aria-pressed="false">Archived</button></div>
 <div><button id="units">Use km</button> <button id="refresh">Refresh</button></div></div>
 <div id="stats"></div>
 <label for="search">Find a ride</label><input type="search" id="search" placeholder="Search by title, route or date">
 <div id="list"></div>
-<p>Only synced rides for this account appear here. To view another rider on the same iPhone, switch riders and verify their email. Archiving hides a ride here and keeps its original on the phone.</p>
+<p>Manage rider names and bike assignments on your iPhone under P → Switch or manage riders. Sync in the app and refresh this page to see changes. Archiving hides a ride here and keeps its original on the phone.</p>
 </section>
 </main>
 </body></html>

@@ -20,6 +20,7 @@ history.replaceState(null, '', location.pathname);
 const storageFor = key => key.endsWith('-code-verifier') ? localStorage : sessionStorage;
 const client = window.supabase.createClient('https://xqovqucvbyucwsysmybo.supabase.co',
   'sb_publishable_uaouh2oAfvwl6Rc8ZrVumA_T1wuYD8j', {
+    global: {headers:{'x-pedalone-family':'1'}},
     auth: { flowType: 'pkce', detectSessionInUrl: false, storageKey: 'pedalone.web',
       storage: {
         getItem: k => storageFor(k).getItem(k),
@@ -29,6 +30,43 @@ const client = window.supabase.createClient('https://xqovqucvbyucwsysmybo.supaba
     }
   });
 let user, rides = [], archived = false, metric = false, generation = 0;
+let family = [], selected = '';
+const memberName = ride => family.find(m=>m.id===ride.rider_id)?.name || 'Unassigned';
+const bikeName = id => family.find(m=>m.devices?.[id])?.devices[id] || 'PedalOne ' + id.slice(-4);
+function filters() {
+  if (selected && selected !== 'legacy' && !family.some(m=>m.id===selected)) selected = '';
+  const counts = new Map();
+  for (const ride of rides) {
+    const key = ride.rider_id || 'legacy';
+    counts.set(key,(counts.get(key)||0)+1);
+  }
+  if (!counts.has('legacy') && selected === 'legacy') selected = '';
+  const cards = [{id:'',name:'All riders'},...family];
+  if (counts.has('legacy')) cards.push({id:'legacy',name:'Unassigned'});
+  $('members').replaceChildren(...cards.map(m=>{
+    const b = node('button','');
+    b.setAttribute('aria-pressed',String(m.id===selected));
+    const n = m.id ? counts.get(m.id)||0 : rides.length;
+    b.append(node('strong',m.name),node('div',n+' ride'+(n===1?'':'s')));
+    if (m.devices) b.append(node('div',Object.values(m.devices).join(' · ') || 'No bike assigned'));
+    b.onclick = () => {
+      selected = m.id;
+      $('bike').value = $('search').value = '';
+      filters(); render();
+      $('members').querySelector('[aria-pressed=true]')?.focus();
+    };
+    return b;
+  }));
+  const previous = $('bike').value;
+  const devices = new Set(family.filter(m=>!selected||m.id===selected).flatMap(m=>Object.keys(m.devices||{})));
+  for (const r of rides.filter(matchesRider)) if (r.pedal_one_id) devices.add(r.pedal_one_id);
+  $('bike').replaceChildren(new Option('All PedalOnes',''), ...Array.from(devices,id=>new Option(bikeName(id),id)));
+  if (devices.has(previous)) $('bike').value = previous;
+  $('bike').parentElement.hidden = devices.size===0;
+  $('guide').textContent = !family.length ? 'In PedalOne iOS build 62 or later, tap P → Add selected riders to family, then sync and refresh here.' :
+    counts.has('legacy') ? 'Unassigned rides are included in the family total. Sync the original iPhone to match older rides.' : '';
+}
+function matchesRider(r) { return !selected || (r.rider_id || 'legacy') === selected; }
 const date = ride => new Date(ride.start_epoch * 1000).toLocaleString(undefined, {dateStyle:'medium',timeStyle:'short'});
 const title = ride => ride.title || ride.route_name || (ride.mode === 'gpx' ? 'Route ride' : 'Free ride');
 const distance = m => (m / (metric ? 1000 : 1609.344)).toFixed(2) + (metric ? ' km' : ' mi');
@@ -38,6 +76,8 @@ function clearRider() {
   generation++;
   user = null;
   rides = [];
+  family = []; selected = '';
+  for (const id of ['members','bike','guide']) $(id).replaceChildren();
   archived = false;
   for (const id of ['list','stats','identity','rider']) $(id).replaceChildren();
   $('search').value = $('email').value = $('password').value = '';
@@ -113,7 +153,7 @@ function identity() {
   $('identity').textContent = user.email;
 }
 $('name').onclick = async () => {
-  const name = window.prompt('Rider name for this portal', $('rider').textContent)?.trim();
+  const name = window.prompt('Parent account name', $('rider').textContent)?.trim();
   if (!name || name.length > 50) return;
   const id = user.id;
   const {data,error} = await client.auth.updateUser({data:{rider_name:name}});
@@ -128,9 +168,12 @@ async function load() {
   $('refresh').disabled = true;
   show('Loading rides…');
   try {
+    const members = await client.from('family_riders').select('id,name,devices').eq('owner_id',user.id).order('name').order('id');
+    if (current !== generation) return;
+    if (members.error) throw members.error;
     for (;;) {
       const {data,error} = await client.from('rides')
-        .select('id,title,route_name,mode,start_epoch,distance_meters,duration_seconds,climb_meters,maximum_speed_mps,archived')
+        .select('id,rider_id,pedal_one_id,title,route_name,mode,start_epoch,distance_meters,duration_seconds,climb_meters,maximum_speed_mps,archived')
         .eq('owner_id',user.id).order('start_epoch',{ascending:false}).order('id',{ascending:false})
         .range(rows.length,rows.length+499);
       if (current !== generation) return;
@@ -139,6 +182,8 @@ async function load() {
       if (data.length < 500) break;
     }
     rides = rows;
+    family = members.data;
+    filters();
     render();
     show('');
   } catch {
@@ -165,6 +210,7 @@ function row(ride) {
   const summary = document.createElement('summary');
   const label = document.createElement('div');
   label.append(node('strong',title(ride)),date(ride));
+  label.append(node('div',memberName(ride)+(ride.pedal_one_id ? ' · '+bikeName(ride.pedal_one_id) : '')));
   summary.append(label,node('b',distance(ride.distance_meters)),node('b',duration(ride.duration_seconds)),node('b',climb(ride.climb_meters)));
   const form = document.createElement('form');
   const input = document.createElement('input');
@@ -187,7 +233,8 @@ function render() {
   $('archive').setAttribute('aria-pressed',String(archived));
   $('active').setAttribute('aria-pressed',String(!archived));
   const term = $('search').value.trim().toLowerCase();
-  const rows = rides.filter(r => r.archived === archived && [title(r),r.route_name,date(r)].join(' ').toLowerCase().includes(term));
+  const rows = rides.filter(r => matchesRider(r) && (!$('bike').value || r.pedal_one_id === $('bike').value) &&
+    r.archived === archived && [title(r),r.route_name,date(r),memberName(r)].join(' ').toLowerCase().includes(term));
   const sum = key => rows.reduce((n,r) => n+(r[key] || 0),0);
   const stats = [['Rides',rows.length],['Distance',distance(sum('distance_meters'))],
     ['Time',duration(sum('duration_seconds'))],['Climb',climb(rows.some(r=>r.climb_meters!=null)?sum('climb_meters'):null)]];
@@ -198,9 +245,9 @@ function render() {
   }));
   $('list').replaceChildren(...rows.map(row));
   if (!rows.length) $('list').append(node('p',term ? 'No matching rides.' : archived ? 'No archived rides.' :
-    'No active rides. Tap the P on your iPhone, link this rider and sync all rides, then refresh here.'));
+    'No active rides in this view. Sync on your iPhone and refresh here.'));
 }
-$('search').oninput = render;
+$('bike').onchange = $('search').oninput = render;
 $('refresh').onclick = load;
 $('active').onclick = () => { archived = false; render(); };
 $('archive').onclick = () => { archived = true; render(); };
